@@ -1,0 +1,1 @@
+{"version":3,"file":"domain.errors.d.ts","sourceRoot":"","sources":["../../../src/domain/errors/domain.errors.ts"],"names":[],"mappings":"AAAA,qBAAa,WAAY,SAAQ,KAAK;gBACxB,OAAO,EAAE,MAAM;CAI5B;AAED,qBAAa,iBAAkB,SAAQ,WAAW;gBACpC,KAAK,EAAE,MAAM,EAAE,MAAM,EAAE,MAAM;CAI1C;AAED,qBAAa,0BAA2B,SAAQ,WAAW;gBAC7C,IAAI,EAAE,MAAM,EAAE,OAAO,EAAE,MAAM;CAI1C"}
