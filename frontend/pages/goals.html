@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Metas</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <style>
+    .goals-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+    .goal-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:20px; }
+    .goal-title { font-family:var(--font-display); font-size:16px; font-weight:600; margin-bottom:4px; }
+    .goal-deadline { font-size:11px; color:var(--text-3); margin-bottom:12px; }
+    .goal-amounts { display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--text-3); }
+    .goal-actions { display:flex; gap:8px; margin-top:14px; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <header class="topbar">
+        <button class="hamburger" onclick="openSidebar()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <div><div class="topbar-title">Metas financeiras</div><div class="topbar-sub">Acompanhe seu progresso</div></div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" onclick="openModal('create')">+ Nova meta</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="goals-grid" id="goals-grid">
+          <div class="empty-state"><div class="empty-icon">🎯</div><div class="empty-title">Carregando...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Criar/Adicionar -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="modal-title">Nova meta</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-primary" id="modal-confirm" onclick="modalAction()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    requireAuth();
+    buildLayout('goals');
+
+    let modalMode = 'create', currentGoalId = null;
+
+    function openModal(mode, goalId) {
+      modalMode = mode; currentGoalId = goalId;
+      const title = document.getElementById('modal-title');
+      const body  = document.getElementById('modal-body');
+      if (mode === 'create') {
+        title.textContent = 'Nova meta';
+        body.innerHTML = `
+          <div class="form-group"><label class="form-label form-required">Título</label><input type="text" class="form-input" id="m-title" placeholder="Ex: Reserva de emergência"></div>
+          <div class="form-group"><label class="form-label form-required">Valor alvo</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="m-target" step="0.01" min="1" placeholder="0,00"></div></div>
+          <div class="form-group"><label class="form-label form-required">Prazo</label><input type="date" class="form-input" id="m-deadline"></div>`;
+      } else {
+        title.textContent = 'Adicionar valor poupado';
+        body.innerHTML = `
+          <div class="form-group"><label class="form-label form-required">Valor a adicionar</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="m-savings" step="0.01" min="0.01" placeholder="0,00"></div></div>`;
+      }
+      document.getElementById('modal').classList.add('open');
+    }
+
+    function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+    async function modalAction() {
+      const btn = document.getElementById('modal-confirm');
+      setLoading(btn, true);
+      try {
+        if (modalMode === 'create') {
+          await api.createGoal({
+            title:        document.getElementById('m-title').value,
+            targetAmount: Number(document.getElementById('m-target').value),
+            deadline:     document.getElementById('m-deadline').value,
+          });
+          showToast('Meta criada!', 'success');
+        } else {
+          await api.addSavings(currentGoalId, Number(document.getElementById('m-savings').value));
+          showToast('Valor adicionado!', 'success');
+        }
+        closeModal();
+        loadGoals();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally { setLoading(btn, false); }
+    }
+
+    async function deleteGoal(id) {
+      if (!confirm('Excluir esta meta?')) return;
+      try { await api.deleteGoal(id); showToast('Meta excluída', 'success'); loadGoals(); }
+      catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function loadGoals() {
+      try {
+        const data = await api.listGoals();
+        const goals = data?.goals ?? data ?? [];
+        const grid = document.getElementById('goals-grid');
+        if (!Array.isArray(goals) || !goals.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🎯</div><div class="empty-title">Nenhuma meta ainda</div><div class="empty-desc">Crie sua primeira meta financeira</div></div>`;
+          return;
+        }
+        grid.innerHTML = goals.map(g => {
+          const pct = Math.min(100, Math.round((g.currentAmount / g.targetAmount) * 100));
+          const color = pct >= 80 ? 'green' : pct >= 40 ? 'amber' : 'red';
+          const statusLabel = { active:'Em andamento', completed:'Concluída', failed:'Vencida' };
+          return `
+            <div class="goal-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+                <div class="goal-title">${g.title}</div>
+                <span class="badge badge-${pct>=100?'green':pct>=40?'amber':'red'}">${statusLabel[g.status]||g.status}</span>
+              </div>
+              <div class="goal-deadline">Prazo: ${fmtDate(g.deadline)}</div>
+              <div class="progress-wrap"><div class="progress-fill ${color}" style="width:${pct}%"></div></div>
+              <div class="goal-amounts"><span>${fmt(g.currentAmount)} poupados</span><span>Meta: ${fmt(g.targetAmount)}</span></div>
+              <div style="text-align:center;font-size:22px;font-weight:700;color:var(--green-dark);margin:8px 0;">${pct}%</div>
+              <div class="goal-actions">
+                <button class="btn btn-primary btn-sm" style="flex:1" onclick="openModal('savings','${g.id}')">+ Adicionar</button>
+                <button class="btn btn-danger btn-sm btn-icon" onclick="deleteGoal('${g.id}')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      } catch (err) { showToast('Erro ao carregar metas', 'error'); }
+    }
+
+    loadGoals();
+  </script>
+</body>
+</html>

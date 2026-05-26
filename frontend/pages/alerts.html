@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Alertas</title>
+  <link rel="stylesheet" href="../css/global.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <header class="topbar">
+        <button class="hamburger" onclick="openSidebar()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <div><div class="topbar-title">Alertas inteligentes</div><div class="topbar-sub">Notificações do sistema</div></div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary btn-sm" onclick="generateAlerts()">Gerar alertas</button>
+          <button class="btn btn-primary btn-sm" onclick="markAll()">Marcar todos lidos</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="card" style="padding:0;overflow:hidden;" id="alerts-card">
+          <div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-title">Carregando...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="../js/api.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    requireAuth();
+    buildLayout('alerts');
+
+    async function loadAlerts() {
+      try {
+        const data = await api.listAlerts();
+        const alerts = data?.alerts ?? data ?? [];
+        const card = document.getElementById('alerts-card');
+        if (!Array.isArray(alerts) || !alerts.length) {
+          card.innerHTML = `<div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-title">Nenhum alerta</div><div class="empty-desc">Clique em "Gerar alertas" para analisar suas finanças</div></div>`;
+          return;
+        }
+        const colors = { danger:'var(--red)', warning:'var(--amber)', success:'var(--green)', info:'var(--blue)' };
+        card.innerHTML = alerts.map(a => `
+          <div class="alert-item ${!a.isRead?'unread':''}">
+            <div class="alert-dot" style="background:${colors[a.type]||'var(--text-3)'}"></div>
+            <div style="flex:1">
+              <div class="alert-msg">${a.title}</div>
+              <div class="alert-sub">${a.message}</div>
+              <div class="alert-date">${fmtDate(a.createdAt)}</div>
+            </div>
+            ${!a.isRead ? `<button class="btn btn-secondary btn-sm" onclick="markRead('${a.id}')">Marcar lido</button>` : `<span class="badge badge-gray">Lido</span>`}
+          </div>`).join('');
+      } catch (err) { showToast('Erro ao carregar alertas', 'error'); }
+    }
+
+    async function markRead(id) {
+      try { await api.markRead(id); loadAlerts(); }
+      catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function markAll() {
+      try { await api.markAllRead(); showToast('Todos marcados como lidos', 'success'); loadAlerts(); }
+      catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function generateAlerts() {
+      try { await api.generateAlerts(); showToast('Alertas gerados!', 'success'); loadAlerts(); }
+      catch (err) { showToast(err.message, 'error'); }
+    }
+
+    loadAlerts();
+  </script>
+</body>
+</html>

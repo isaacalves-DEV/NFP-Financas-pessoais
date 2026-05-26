@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Login</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg); }
+    .auth-wrap { width: 100%; max-width: 400px; padding: 24px; }
+    .auth-logo { text-align: center; margin-bottom: 32px; }
+    .logo-mark { width: 52px; height: 52px; background: var(--green); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
+    .logo-mark svg { width: 28px; height: 28px; }
+    .auth-title { font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--green-dark); }
+    .auth-sub   { font-size: 13px; color: var(--text-3); margin-top: 4px; }
+    .auth-card  { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 28px; }
+    .auth-card-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin-bottom: 20px; color: var(--text-1); }
+    .auth-footer { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-3); }
+    .auth-footer a { color: var(--green); font-weight: 500; }
+    .btn-full { width: 100%; justify-content: center; padding: 11px; font-size: 14px; border-radius: var(--radius-md); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 28 28" fill="none">
+          <path d="M6 24V9l8-5 8 5v15" stroke="#E1F5EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M10 24v-7h8v7" fill="#9FE1CB"/>
+          <path d="M12 14h4M14 12v4" stroke="#E1F5EE" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="auth-title">NFP</div>
+      <div class="auth-sub">Não Fique Pobre</div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-card-title">Entrar na conta</div>
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label form-required">Email</label>
+          <input type="email" class="form-input" id="email" placeholder="seu@email.com" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label form-required">Senha</label>
+          <input type="password" class="form-input" id="password" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="submit-btn">Entrar</button>
+      </form>
+    </div>
+
+    <div class="auth-footer">
+      Não tem conta? <a href="register.html">Criar conta grátis</a>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script>
+    if (getToken()) window.location.href = 'dashboard.html';
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      setLoading(btn, true);
+      try {
+        const data = await api.login({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+        });
+        setToken(data.accessToken);
+        setUser(data.user);
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        showToast(err.message, 'error');
+        setLoading(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

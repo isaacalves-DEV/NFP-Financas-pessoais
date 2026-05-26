@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Transações</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <style>
+    .filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; align-items:flex-end; }
+    .filter-group { display:flex; flex-direction:column; gap:4px; }
+    .filter-label { font-size:11px; color:var(--text-3); font-weight:500; }
+    .tx-table-wrap { overflow-x:auto; }
+    .type-income { color:var(--green); font-weight:500; }
+    .type-expense { color:var(--red); font-weight:500; }
+    .cat-badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; background:var(--border-light); color:var(--text-2); }
+    .pagination { display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:16px; }
+    .page-info { font-size:13px; color:var(--text-3); }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <header class="topbar">
+        <button class="hamburger" onclick="openSidebar()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div><div class="topbar-title">Transações</div><div class="topbar-sub">Histórico completo</div></div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" onclick="openModal()">+ Nova</button>
+        </div>
+      </header>
+
+      <div class="page-body">
+        <div class="filters">
+          <div class="filter-group">
+            <span class="filter-label">Tipo</span>
+            <select class="form-select" id="f-type" style="width:130px;" onchange="loadTx()">
+              <option value="">Todos</option>
+              <option value="income">Receita</option>
+              <option value="expense">Despesa</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Categoria</span>
+            <select class="form-select" id="f-cat" style="width:150px;" onchange="loadTx()">
+              <option value="">Todas</option>
+              <option value="salary">Salário</option>
+              <option value="freelance">Freelance</option>
+              <option value="food">Alimentação</option>
+              <option value="transport">Transporte</option>
+              <option value="health">Saúde</option>
+              <option value="education">Educação</option>
+              <option value="entertainment">Lazer</option>
+              <option value="housing">Moradia</option>
+              <option value="other">Outros</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">De</span>
+            <input type="date" class="form-input" id="f-start" style="width:150px;" onchange="loadTx()">
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Até</span>
+            <input type="date" class="form-input" id="f-end" style="width:150px;" onchange="loadTx()">
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Limpar</button>
+        </div>
+
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div class="tx-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Descrição</th>
+                  <th>Tipo</th>
+                  <th>Categoria</th>
+                  <th>Data</th>
+                  <th style="text-align:right">Valor</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="tx-body">
+                <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-3);">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination" style="padding:12px 16px;">
+            <button class="btn btn-secondary btn-sm" id="btn-prev" onclick="changePage(-1)">‹ Anterior</button>
+            <span class="page-info" id="page-info">—</span>
+            <button class="btn btn-secondary btn-sm" id="btn-next" onclick="changePage(1)">Próxima ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nova Transação -->
+  <div class="modal-overlay" id="modal-tx">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Nova transação</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="seg-control" id="tx-seg" style="margin-bottom:16px;">
+        <div class="seg-btn active" onclick="setType('income',this)">Receita</div>
+        <div class="seg-btn" onclick="setType('expense',this)">Despesa</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label form-required">Valor</label>
+        <div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="0,00"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label form-required">Categoria</label>
+        <select class="form-select" id="tx-cat">
+          <option value="salary">Salário</option>
+          <option value="freelance">Freelance</option>
+          <option value="investment">Investimento</option>
+          <option value="food">Alimentação</option>
+          <option value="transport">Transporte</option>
+          <option value="health">Saúde</option>
+          <option value="education">Educação</option>
+          <option value="entertainment">Lazer</option>
+          <option value="housing">Moradia</option>
+          <option value="other">Outros</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label form-required">Descrição</label>
+        <input type="text" class="form-input" id="tx-desc" placeholder="Ex: Mercado, Salário...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Data</label>
+        <input type="date" class="form-input" id="tx-date">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-primary" id="btn-save" onclick="saveTx()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    requireAuth();
+    buildLayout('transactions');
+    document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+
+    let page = 1, totalPages = 1, txType = 'income';
+
+    function setType(t, el) {
+      txType = t;
+      document.querySelectorAll('#tx-seg .seg-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function openModal()  { document.getElementById('modal-tx').classList.add('open'); }
+    function closeModal() { document.getElementById('modal-tx').classList.remove('open'); }
+
+    function clearFilters() {
+      ['f-type','f-cat','f-start','f-end'].forEach(id => document.getElementById(id).value = '');
+      page = 1; loadTx();
+    }
+
+    function changePage(dir) {
+      page = Math.max(1, Math.min(totalPages, page + dir));
+      loadTx();
+    }
+
+    async function loadTx() {
+      const body = document.getElementById('tx-body');
+      body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-3);">Carregando...</td></tr>`;
+      try {
+        const data = await api.listTransactions({
+          type:      document.getElementById('f-type').value || undefined,
+          category:  document.getElementById('f-cat').value  || undefined,
+          startDate: document.getElementById('f-start').value || undefined,
+          endDate:   document.getElementById('f-end').value   || undefined,
+          page, limit: 15,
+        });
+        const txs = data?.data ?? [];
+        totalPages = data?.totalPages ?? 1;
+        document.getElementById('page-info').textContent = `Página ${data?.page ?? 1} de ${totalPages}`;
+        document.getElementById('btn-prev').disabled = page <= 1;
+        document.getElementById('btn-next').disabled = page >= totalPages;
+
+        body.innerHTML = txs.length
+          ? txs.map(t => `
+            <tr>
+              <td>${t.description}</td>
+              <td><span class="${t.type==='income'?'type-income':'type-expense'}">${t.type==='income'?'Receita':'Despesa'}</span></td>
+              <td><span class="cat-badge">${t.category}</span></td>
+              <td>${fmtDate(t.date)}</td>
+              <td style="text-align:right;font-weight:500;color:${t.type==='income'?'var(--green)':'var(--red)'}">
+                ${t.type==='income'?'+':'-'}${fmt(t.amount)}
+              </td>
+              <td>
+                <button class="btn btn-danger btn-sm btn-icon" onclick="deleteTx('${t.id}')" title="Excluir">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </td>
+            </tr>`).join('')
+          : `<tr><td colspan="6" style="text-align:center;padding:48px;color:var(--text-3);">Nenhuma transação encontrada</td></tr>`;
+      } catch (err) {
+        showToast('Erro ao carregar transações', 'error');
+      }
+    }
+
+    async function deleteTx(id) {
+      if (!confirm('Excluir esta transação?')) return;
+      try {
+        await api.deleteTransaction(id);
+        showToast('Transação excluída', 'success');
+        loadTx();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function saveTx() {
+      const btn = document.getElementById('btn-save');
+      setLoading(btn, true);
+      try {
+        await api.createTransaction({
+          type:        txType,
+          amount:      Number(document.getElementById('tx-amount').value),
+          category:    document.getElementById('tx-cat').value,
+          description: document.getElementById('tx-desc').value,
+          date:        document.getElementById('tx-date').value,
+        });
+        showToast('Transação salva!', 'success');
+        closeModal();
+        loadTx();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally { setLoading(btn, false); }
+    }
+
+    loadTx();
+  </script>
+</body>
+</html>

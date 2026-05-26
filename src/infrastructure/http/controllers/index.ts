@@ -1,205 +1,328 @@
 import { Request, Response, NextFunction } from 'express';
-import { RegisterUserUseCase, LoginUseCase, RefreshTokenUseCase } from '../../../application/use-cases/auth/auth.use-cases';
-import { CreateTransactionUseCase, ListTransactionsUseCase, DeleteTransactionUseCase, GetUserBalanceUseCase } from '../../../application/use-cases/transactions/transaction.use-cases';
-import { CreateGoalUseCase, ListGoalsUseCase, AddSavingsToGoalUseCase, DeleteGoalUseCase } from '../../../application/use-cases/goals/goal.use-cases';
-import { ListAlertsUseCase, MarkAlertAsReadUseCase, GenerateAlertsUseCase } from '../../../application/use-cases/alerts/alert.use-cases';
-import { AddCryptoAssetUseCase, ListCryptoAssetsUseCase, UpdateCryptoPriceUseCase, RemoveCryptoAssetUseCase } from '../../../application/use-cases/crypto/crypto.use-cases';
+import { ZodError } from 'zod';
+import {
+  RegisterUserUseCase, LoginUseCase, RefreshTokenUseCase,
+} from '../../../application/use-cases/auth/auth.use-cases';
+import {
+  CreateTransactionUseCase, ListTransactionsUseCase,
+  DeleteTransactionUseCase, GetUserBalanceUseCase,
+} from '../../../application/use-cases/transactions/transaction.use-cases';
+import {
+  CreateGoalUseCase, ListGoalsUseCase,
+  AddSavingsToGoalUseCase, DeleteGoalUseCase,
+} from '../../../application/use-cases/goals/goal.use-cases';
+import {
+  ListAlertsUseCase, MarkAlertAsReadUseCase, GenerateAlertsUseCase,
+} from '../../../application/use-cases/alerts/alert.use-cases';
+import {
+  AddCryptoAssetUseCase, ListCryptoAssetsUseCase,
+  UpdateCryptoPriceUseCase, RemoveCryptoAssetUseCase,
+} from '../../../application/use-cases/crypto/crypto.use-cases';
 import { RunSimulationUseCase } from '../../../application/use-cases/simulator/simulator.use-case';
-import { UpdateUserUseCase, GetUserProfileUseCase, ListUsersUseCase } from '../../../application/use-cases/users/user.use-cases';
+import {
+  UpdateUserUseCase, GetUserProfileUseCase, ListUsersUseCase,
+} from '../../../application/use-cases/users/user.use-cases';
 
-const ok = (res: Response, data: any, status = 200) => res.status(status).json({ success: true, data });
-const wrap = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) =>
-  (req: Request, res: Response, next: NextFunction) => fn(req, res, next).catch(next);
+// ── helpers ──────────────────────────────────────────────────────────────────
 
-// ── Auth Controller ──────────────────────────────────────────────────────────
+function ok(res: Response, data: unknown, status = 200) {
+  res.status(status).json({ success: true, data });
+}
+
+function fail(res: Response, message: string, status = 400) {
+  res.status(status).json({ success: false, error: message });
+}
+
+function handleError(err: unknown, res: Response) {
+  if (err instanceof ZodError) {
+    return fail(res, err.errors.map(e => e.message).join(', '), 422);
+  }
+  if (err instanceof Error) {
+    const status =
+      err.constructor.name === 'BusinessRuleViolationError' ? 409 :
+      err.constructor.name === 'InvalidValueError'          ? 422 :
+      err.constructor.name === 'NotFoundError'              ? 404 : 400;
+    return fail(res, err.message, status);
+  }
+  return fail(res, 'Internal server error', 500);
+}
+
+// ── Auth Controller ───────────────────────────────────────────────────────────
 
 export class AuthController {
   constructor(
-    private readonly register: RegisterUserUseCase,
-    private readonly login: LoginUseCase,
-    private readonly refresh: RefreshTokenUseCase,
+    private register: RegisterUserUseCase,
+    private login: LoginUseCase,
+    private refresh: RefreshTokenUseCase,
   ) {}
 
-  handleRegister = wrap(async (req, res) => {
-    const data = await this.register.execute(req.body);
-    return ok(res, data, 201);
-  });
+  async handleRegister(req: Request, res: Response) {
+    try {
+      const data = await this.register.execute(req.body);
+      ok(res, data, 201);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleLogin = wrap(async (req, res) => {
-    const data = await this.login.execute(req.body);
-    return ok(res, data);
-  });
+  async handleLogin(req: Request, res: Response) {
+    try {
+      const data = await this.login.execute(req.body);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleRefresh = wrap(async (req, res) => {
-    const { refreshToken } = req.body;
-    const data = await this.refresh.execute(refreshToken);
-    return ok(res, data);
-  });
+  async handleRefresh(req: Request, res: Response) {
+    try {
+      const { refreshToken } = req.body;
+      if (!refreshToken) return fail(res, 'refreshToken is required');
+      const data = await this.refresh.execute(refreshToken);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
+
+  async handleMe(req: Request, res: Response) {
+    ok(res, (req as any).user);
+  }
 }
 
-// ── Transaction Controller ───────────────────────────────────────────────────
+// ── Transaction Controller ────────────────────────────────────────────────────
 
 export class TransactionController {
   constructor(
-    private readonly create: CreateTransactionUseCase,
-    private readonly list: ListTransactionsUseCase,
-    private readonly remove: DeleteTransactionUseCase,
-    private readonly balance: GetUserBalanceUseCase,
+    private create: CreateTransactionUseCase,
+    private list:   ListTransactionsUseCase,
+    private remove: DeleteTransactionUseCase,
+    private balance: GetUserBalanceUseCase,
   ) {}
 
-  handleCreate = wrap(async (req, res) => {
-    const data = await this.create.execute({ ...req.body, userId: req.user!.id });
-    return ok(res, data, 201);
-  });
+  async handleCreate(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.create.execute({ ...req.body, userId });
+      ok(res, data, 201);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleList = wrap(async (req, res) => {
-    const { type, category, startDate, endDate, page, limit } = req.query as any;
-    const data = await this.list.execute({
-      userId: req.user!.id, type, category,
-      startDate: startDate ? new Date(startDate) : undefined,
-      endDate: endDate ? new Date(endDate) : undefined,
-      page: page ? Number(page) : 1,
-      limit: limit ? Number(limit) : 20,
-    });
-    return ok(res, data);
-  });
+  async handleList(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const { type, category, startDate, endDate, page, limit } = req.query as any;
+      const data = await this.list.execute({
+        userId,
+        type,
+        category,
+        startDate: startDate ? new Date(startDate) : undefined,
+        endDate:   endDate   ? new Date(endDate)   : undefined,
+        page:  page  ? Number(page)  : 1,
+        limit: limit ? Number(limit) : 20,
+      });
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleDelete = wrap(async (req, res) => {
-    await this.remove.execute(req.params.id, req.user!.id);
-    return res.status(204).send();
-  });
+  async handleDelete(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      // Corrigido: Passando id e userId como dois argumentos separados por vírgula
+      await this.remove.execute(req.params.id, userId);
+      ok(res, { deleted: true });
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleBalance = wrap(async (req, res) => {
-    const { startDate, endDate } = req.query as any;
-    const data = await this.balance.execute(
-      req.user!.id,
-      startDate ? new Date(startDate) : undefined,
-      endDate ? new Date(endDate) : undefined,
-    );
-    return ok(res, data);
-  });
+  async handleBalance(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.balance.execute(userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 }
 
-// ── Goal Controller ──────────────────────────────────────────────────────────
+// ── Goal Controller ───────────────────────────────────────────────────────────
 
 export class GoalController {
   constructor(
-    private readonly create: CreateGoalUseCase,
-    private readonly list: ListGoalsUseCase,
-    private readonly addSavings: AddSavingsToGoalUseCase,
-    private readonly remove: DeleteGoalUseCase,
+    private create:     CreateGoalUseCase,
+    private list:       ListGoalsUseCase,
+    private addSavings: AddSavingsToGoalUseCase,
+    private remove:     DeleteGoalUseCase,
   ) {}
 
-  handleCreate = wrap(async (req, res) => {
-    const data = await this.create.execute({ ...req.body, userId: req.user!.id, deadline: new Date(req.body.deadline) });
-    return ok(res, data, 201);
-  });
+  async handleCreate(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.create.execute({ ...req.body, userId });
+      ok(res, data, 201);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleList = wrap(async (req, res) => {
-    const data = await this.list.execute(req.user!.id);
-    return ok(res, data);
-  });
+  async handleList(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.list.execute(userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleAddSavings = wrap(async (req, res) => {
-    const data = await this.addSavings.execute(req.params.id, req.user!.id, Number(req.body.amount));
-    return ok(res, data);
-  });
+  async handleAddSavings(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.addSavings.execute(
+        userId,
+        req.params.id,
+        Number(req.body.amount)
+      );
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleDelete = wrap(async (req, res) => {
-    await this.remove.execute(req.params.id, req.user!.id);
-    return res.status(204).send();
-  });
+  async handleDelete(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      await this.remove.execute(userId, req.params.id);
+      ok(res, { deleted: true });
+    } catch (e) { handleError(e, res); }
+  }
 }
 
-// ── Alert Controller ─────────────────────────────────────────────────────────
+// ── Alert Controller ──────────────────────────────────────────────────────────
 
 export class AlertController {
   constructor(
-    private readonly list: ListAlertsUseCase,
-    private readonly markRead: MarkAlertAsReadUseCase,
-    private readonly generate: GenerateAlertsUseCase,
+    private list:     ListAlertsUseCase,
+    private markRead: MarkAlertAsReadUseCase,
+    private generate: GenerateAlertsUseCase,
   ) {}
 
-  handleList = wrap(async (req, res) => {
-    const unreadOnly = req.query.unread === 'true';
-    const data = await this.list.execute(req.user!.id, unreadOnly);
-    return ok(res, data);
-  });
+  async handleList(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const unreadOnly = req.query.unreadOnly === 'true';
+      const data = await this.list.execute(userId, unreadOnly);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleMarkRead = wrap(async (req, res) => {
-    const data = await this.markRead.execute(req.params.id, req.user!.id);
-    return ok(res, data);
-  });
+  async handleMarkRead(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      await this.markRead.execute(userId, req.params.id);
+      ok(res, { updated: true });
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleGenerate = wrap(async (req, res) => {
-    const data = await this.generate.execute(req.user!.id);
-    return ok(res, data);
-  });
+  async handleMarkAllRead(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const alerts = await this.list.execute(userId, true);
+      const items = (alerts as any).alerts ?? alerts;
+      await Promise.all(
+        (Array.isArray(items) ? items : []).map((a: any) =>
+          this.markRead.execute(userId, a.id)
+        )
+      );
+      ok(res, { updated: true });
+    } catch (e) { handleError(e, res); }
+  }
+
+  async handleGenerate(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.generate.execute(userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 }
 
 // ── Crypto Controller ─────────────────────────────────────────────────────────
 
 export class CryptoController {
   constructor(
-    private readonly add: AddCryptoAssetUseCase,
-    private readonly list: ListCryptoAssetsUseCase,
-    private readonly updatePrice: UpdateCryptoPriceUseCase,
-    private readonly remove: RemoveCryptoAssetUseCase,
+    private add:    AddCryptoAssetUseCase,
+    private list:   ListCryptoAssetsUseCase,
+    private update: UpdateCryptoPriceUseCase,
+    private remove: RemoveCryptoAssetUseCase,
   ) {}
 
-  handleAdd = wrap(async (req, res) => {
-    const data = await this.add.execute({ ...req.body, userId: req.user!.id });
-    return ok(res, data, 201);
-  });
+  async handleAdd(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.add.execute({ ...req.body, userId });
+      ok(res, data, 201);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleList = wrap(async (req, res) => {
-    const data = await this.list.execute(req.user!.id);
-    return ok(res, data);
-  });
+  async handleList(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.list.execute(userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleUpdatePrice = wrap(async (req, res) => {
-    const data = await this.updatePrice.execute(req.params.id, req.user!.id, Number(req.body.currentPrice));
-    return ok(res, data);
-  });
+  async handleUpdatePrice(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.update.execute(
+        userId,
+        req.params.id,
+        Number(req.body.currentPrice)
+      );
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleRemove = wrap(async (req, res) => {
-    await this.remove.execute(req.params.id, req.user!.id);
-    return res.status(204).send();
-  });
+  async handleRemove(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      await this.remove.execute(userId, req.params.id);
+      ok(res, { deleted: true });
+    } catch (e) { handleError(e, res); }
+  }
 }
 
 // ── Simulator Controller ──────────────────────────────────────────────────────
 
 export class SimulatorController {
-  constructor(private readonly simulate: RunSimulationUseCase) {}
+  constructor(private simulate: RunSimulationUseCase) {}
 
-  handleSimulate = wrap(async (req, res) => {
-    const data = await this.simulate.execute({ ...req.body, userId: req.user!.id });
-    return ok(res, data);
-  });
+  async handleSimulate(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.simulate.execute(req.body);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 }
 
 // ── User Controller ───────────────────────────────────────────────────────────
 
 export class UserController {
   constructor(
-    private readonly update: UpdateUserUseCase,
-    private readonly profile: GetUserProfileUseCase,
-    private readonly listAll: ListUsersUseCase,
+    private update:  UpdateUserUseCase,
+    private profile: GetUserProfileUseCase,
+    private listAll: ListUsersUseCase,
   ) {}
 
-  handleProfile = wrap(async (req, res) => {
-    const data = await this.profile.execute(req.user!.id);
-    return ok(res, data);
-  });
+  async handleProfile(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.profile.execute(userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleUpdate = wrap(async (req, res) => {
-    const data = await this.update.execute(req.user!.id, req.body);
-    return ok(res, data);
-  });
+  async handleUpdate(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.update.execute(userId, req.body);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 
-  handleListAll = wrap(async (req, res) => {
-    const data = await this.listAll.execute(req.query as any);
-    return ok(res, data);
-  });
+  async handleList(req: Request, res: Response) {
+    try {
+      const data = await this.listAll.execute({});
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
 }

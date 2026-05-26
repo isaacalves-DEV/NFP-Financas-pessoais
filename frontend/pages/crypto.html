@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Carteira Cripto</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <style>
+    .crypto-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; margin-top:20px; }
+    .crypto-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:20px; }
+    .crypto-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .crypto-icon { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; flex-shrink:0; }
+    .crypto-symbol { font-family:var(--font-display); font-size:18px; font-weight:700; }
+    .crypto-name { font-size:12px; color:var(--text-3); }
+    .crypto-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border-light); font-size:13px; }
+    .crypto-row:last-of-type { border-bottom:none; }
+    .crypto-label { color:var(--text-3); }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <header class="topbar">
+        <button class="hamburger" onclick="openSidebar()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <div><div class="topbar-title">Carteira Cripto</div><div class="topbar-sub">Seus ativos digitais</div></div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" onclick="openModal()">+ Adicionar ativo</button>
+        </div>
+      </header>
+      <div class="page-body">
+        <div class="hero-card">
+          <div class="hero-label">Total em criptoativos</div>
+          <div class="hero-value" id="crypto-total">—</div>
+          <div class="hero-sub" id="crypto-count">0 ativos</div>
+        </div>
+        <div class="crypto-grid" id="crypto-grid">
+          <div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">₿</div><div class="empty-title">Carregando...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="modal-title">Adicionar ativo</div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modal-body">
+        <div class="form-group"><label class="form-label form-required">Símbolo (ex: BTC)</label><input type="text" class="form-input" id="c-symbol" placeholder="BTC, ETH, SOL..."></div>
+        <div class="form-group"><label class="form-label form-required">Nome</label><input type="text" class="form-input" id="c-name" placeholder="Bitcoin"></div>
+        <div class="form-group"><label class="form-label form-required">Quantidade</label><input type="number" class="form-input" id="c-qty" step="0.00000001" min="0" placeholder="0.0"></div>
+        <div class="form-group"><label class="form-label form-required">Preço médio de compra (R$)</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="c-avg" step="0.01" min="0" placeholder="0,00"></div></div>
+        <div class="form-group"><label class="form-label form-required">Preço atual (R$)</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="c-price" step="0.01" min="0" placeholder="0,00"></div></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-primary" id="modal-btn" onclick="saveAsset()">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    requireAuth();
+    buildLayout('crypto');
+    let editId = null;
+
+    function openModal(id, currentPrice) {
+      editId = id || null;
+      const t = document.getElementById('modal-title');
+      const b = document.getElementById('modal-body');
+      const btn = document.getElementById('modal-btn');
+      if (id) {
+        t.textContent = 'Atualizar preço';
+        b.innerHTML = `<div class="form-group"><label class="form-label form-required">Novo preço atual (R$)</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="c-price" step="0.01" min="0" value="${currentPrice||''}"></div></div>`;
+        btn.textContent = 'Atualizar';
+      } else {
+        t.textContent = 'Adicionar ativo';
+        b.innerHTML = `
+          <div class="form-group"><label class="form-label form-required">Símbolo</label><input type="text" class="form-input" id="c-symbol" placeholder="BTC, ETH, SOL..."></div>
+          <div class="form-group"><label class="form-label form-required">Nome</label><input type="text" class="form-input" id="c-name" placeholder="Bitcoin"></div>
+          <div class="form-group"><label class="form-label form-required">Quantidade</label><input type="number" class="form-input" id="c-qty" step="0.00000001" min="0" placeholder="0.0"></div>
+          <div class="form-group"><label class="form-label form-required">Preço médio (R$)</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="c-avg" step="0.01" min="0" placeholder="0,00"></div></div>
+          <div class="form-group"><label class="form-label form-required">Preço atual (R$)</label><div class="input-prefix"><span class="input-prefix-label">R$</span><input type="number" id="c-price" step="0.01" min="0" placeholder="0,00"></div></div>`;
+        btn.textContent = 'Adicionar';
+      }
+      document.getElementById('modal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('open'); editId = null; }
+
+    async function saveAsset() {
+      const btn = document.getElementById('modal-btn');
+      setLoading(btn, true);
+      try {
+        if (editId) {
+          await api.updatePrice(editId, Number(document.getElementById('c-price').value));
+          showToast('Preço atualizado!', 'success');
+        } else {
+          await api.addCrypto({
+            symbol:       document.getElementById('c-symbol').value.toUpperCase(),
+            name:         document.getElementById('c-name').value,
+            quantity:     Number(document.getElementById('c-qty').value),
+            avgBuyPrice:  Number(document.getElementById('c-avg').value),
+            currentPrice: Number(document.getElementById('c-price').value),
+          });
+          showToast('Ativo adicionado!', 'success');
+        }
+        closeModal(); loadCrypto();
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { setLoading(btn, false); }
+    }
+
+    async function removeAsset(id) {
+      if (!confirm('Remover este ativo?')) return;
+      try { await api.removeCrypto(id); showToast('Ativo removido', 'success'); loadCrypto(); }
+      catch (err) { showToast(err.message, 'error'); }
+    }
+
+    const cryptoColors = { BTC:'#F7931A', ETH:'#627EEA', SOL:'#9945FF', USDT:'#26A17B', BNB:'#F3BA2F', ADA:'#0D1E2D' };
+
+    async function loadCrypto() {
+      try {
+        const data = await api.listCrypto();
+        const assets = data?.assets ?? data ?? [];
+        const grid = document.getElementById('crypto-grid');
+        let total = 0;
+        if (!Array.isArray(assets) || !assets.length) {
+          document.getElementById('crypto-total').textContent = fmt(0);
+          document.getElementById('crypto-count').textContent = '0 ativos';
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">₿</div><div class="empty-title">Nenhum ativo cadastrado</div><div class="empty-desc">Adicione suas criptomoedas</div></div>`;
+          return;
+        }
+        assets.forEach(a => total += (a.currentValue ?? a.currentPrice * a.quantity ?? 0));
+        document.getElementById('crypto-total').textContent = fmt(total);
+        document.getElementById('crypto-count').textContent = `${assets.length} ativo${assets.length !== 1 ? 's' : ''}`;
+
+        grid.innerHTML = assets.map(a => {
+          const color = cryptoColors[a.symbol] || 'var(--green)';
+          const val   = a.currentValue ?? (a.currentPrice * a.quantity);
+          const pnl   = val - (a.avgBuyPrice * a.quantity);
+          const pnlPct = a.avgBuyPrice > 0 ? ((pnl / (a.avgBuyPrice * a.quantity)) * 100).toFixed(2) : 0;
+          return `
+            <div class="crypto-card">
+              <div class="crypto-header">
+                <div class="crypto-icon" style="background:${color}22;color:${color}">${a.symbol.slice(0,2)}</div>
+                <div><div class="crypto-symbol">${a.symbol}</div><div class="crypto-name">${a.name}</div></div>
+              </div>
+              <div class="crypto-row"><span class="crypto-label">Quantidade</span><span>${a.quantity}</span></div>
+              <div class="crypto-row"><span class="crypto-label">Preço atual</span><span>${fmt(a.currentPrice)}</span></div>
+              <div class="crypto-row"><span class="crypto-label">Preço médio</span><span>${fmt(a.avgBuyPrice)}</span></div>
+              <div class="crypto-row"><span class="crypto-label">Valor total</span><span style="font-weight:600">${fmt(val)}</span></div>
+              <div class="crypto-row"><span class="crypto-label">Lucro/Perda</span><span style="color:${pnl>=0?'var(--green)':'var(--red)'};font-weight:500">${pnl>=0?'+':''}${fmt(pnl)} (${pnlPct}%)</span></div>
+              <div style="display:flex;gap:8px;margin-top:14px;">
+                <button class="btn btn-secondary btn-sm" style="flex:1" onclick="openModal('${a.id}',${a.currentPrice})">Atualizar preço</button>
+                <button class="btn btn-danger btn-sm btn-icon" onclick="removeAsset('${a.id}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg></button>
+              </div>
+            </div>`;
+        }).join('');
+      } catch (err) { showToast('Erro ao carregar cripto', 'error'); }
+    }
+
+    loadCrypto();
+  </script>
+</body>
+</html>
