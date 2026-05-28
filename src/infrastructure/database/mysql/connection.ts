@@ -20,7 +20,7 @@ export function getPool(): mysql.Pool {
 }
 
 export async function query<T = any>(sql: string, params?: any[]): Promise<T[]> {
-  const [rows] = await getPool().execute(sql, params);
+ const [rows] = await getPool().query(sql, params);
   return rows as T[];
 }
 

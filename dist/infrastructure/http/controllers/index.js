@@ -1,135 +1,281 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserController = exports.SimulatorController = exports.CryptoController = exports.AlertController = exports.GoalController = exports.TransactionController = exports.AuthController = void 0;
-const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
-const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
-// ── Auth Controller ──────────────────────────────────────────────────────────
+const zod_1 = require("zod");
+// ── helpers ──────────────────────────────────────────────────────────────────
+function ok(res, data, status = 200) {
+    res.status(status).json({ success: true, data });
+}
+function fail(res, message, status = 400) {
+    res.status(status).json({ success: false, error: message });
+}
+function handleError(err, res) {
+    if (err instanceof zod_1.ZodError) {
+        return fail(res, err.errors.map(e => e.message).join(', '), 422);
+    }
+    if (err instanceof Error) {
+        const status = err.constructor.name === 'BusinessRuleViolationError' ? 409 :
+            err.constructor.name === 'InvalidValueError' ? 422 :
+                err.constructor.name === 'NotFoundError' ? 404 : 400;
+        return fail(res, err.message, status);
+    }
+    return fail(res, 'Internal server error', 500);
+}
+// ── Auth Controller ───────────────────────────────────────────────────────────
 class AuthController {
     constructor(register, login, refresh) {
         this.register = register;
         this.login = login;
         this.refresh = refresh;
-        this.handleRegister = wrap(async (req, res) => {
+    }
+    async handleRegister(req, res) {
+        try {
             const data = await this.register.execute(req.body);
-            return ok(res, data, 201);
-        });
-        this.handleLogin = wrap(async (req, res) => {
+            ok(res, data, 201);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleLogin(req, res) {
+        try {
             const data = await this.login.execute(req.body);
-            return ok(res, data);
-        });
-        this.handleRefresh = wrap(async (req, res) => {
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleRefresh(req, res) {
+        try {
             const { refreshToken } = req.body;
+            if (!refreshToken)
+                return fail(res, 'refreshToken is required');
             const data = await this.refresh.execute(refreshToken);
-            return ok(res, data);
-        });
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleMe(req, res) {
+        ok(res, req.user);
     }
 }
 exports.AuthController = AuthController;
-// ── Transaction Controller ───────────────────────────────────────────────────
+// ── Transaction Controller ────────────────────────────────────────────────────
 class TransactionController {
     constructor(create, list, remove, balance) {
         this.create = create;
         this.list = list;
         this.remove = remove;
         this.balance = balance;
-        this.handleCreate = wrap(async (req, res) => {
-            const data = await this.create.execute({ ...req.body, userId: req.user.id });
-            return ok(res, data, 201);
-        });
-        this.handleList = wrap(async (req, res) => {
+    }
+    async handleCreate(req, res) {
+        try {
+            const userId = req.user.sub;
+            const body = req.body;
+            const data = await this.create.execute({ ...body, userId });
+            ok(res, data, 201);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleList(req, res) {
+        try {
+            const userId = req.user.sub;
             const { type, category, startDate, endDate, page, limit } = req.query;
             const data = await this.list.execute({
-                userId: req.user.id, type, category,
+                userId,
+                type,
+                category,
                 startDate: startDate ? new Date(startDate) : undefined,
                 endDate: endDate ? new Date(endDate) : undefined,
                 page: page ? Number(page) : 1,
                 limit: limit ? Number(limit) : 20,
             });
-            return ok(res, data);
-        });
-        this.handleDelete = wrap(async (req, res) => {
-            await this.remove.execute(req.params.id, req.user.id);
-            return res.status(204).send();
-        });
-        this.handleBalance = wrap(async (req, res) => {
-            const { startDate, endDate } = req.query;
-            const data = await this.balance.execute(req.user.id, startDate ? new Date(startDate) : undefined, endDate ? new Date(endDate) : undefined);
-            return ok(res, data);
-        });
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleDelete(req, res) {
+        try {
+            const userId = req.user.sub;
+            // Corrigido: Passando id e userId como dois argumentos separados por vírgula
+            await this.remove.execute(req.params.id, userId);
+            ok(res, { deleted: true });
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleBalance(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.balance.execute(userId);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
     }
 }
 exports.TransactionController = TransactionController;
-// ── Goal Controller ──────────────────────────────────────────────────────────
+// ── Goal Controller ───────────────────────────────────────────────────────────
 class GoalController {
     constructor(create, list, addSavings, remove) {
         this.create = create;
         this.list = list;
         this.addSavings = addSavings;
         this.remove = remove;
-        this.handleCreate = wrap(async (req, res) => {
-            const data = await this.create.execute({ ...req.body, userId: req.user.id, deadline: new Date(req.body.deadline) });
-            return ok(res, data, 201);
-        });
-        this.handleList = wrap(async (req, res) => {
-            const data = await this.list.execute(req.user.id);
-            return ok(res, data);
-        });
-        this.handleAddSavings = wrap(async (req, res) => {
-            const data = await this.addSavings.execute(req.params.id, req.user.id, Number(req.body.amount));
-            return ok(res, data);
-        });
-        this.handleDelete = wrap(async (req, res) => {
-            await this.remove.execute(req.params.id, req.user.id);
-            return res.status(204).send();
-        });
+    }
+    async handleCreate(req, res) {
+        try {
+            const userId = req.user.sub;
+            const body = req.body;
+            if (body.deadline)
+                body.deadline = new Date(body.deadline);
+            const data = await this.create.execute({ ...body, userId });
+            ok(res, data, 201);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleList(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.list.execute(userId);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleAddSavings(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.addSavings.execute(userId, req.params.id, Number(req.body.amount));
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleDelete(req, res) {
+        try {
+            const userId = req.user.sub;
+            await this.remove.execute(userId, req.params.id);
+            ok(res, { deleted: true });
+        }
+        catch (e) {
+            handleError(e, res);
+        }
     }
 }
 exports.GoalController = GoalController;
-// ── Alert Controller ─────────────────────────────────────────────────────────
+// ── Alert Controller ──────────────────────────────────────────────────────────
 class AlertController {
     constructor(list, markRead, generate) {
         this.list = list;
         this.markRead = markRead;
         this.generate = generate;
-        this.handleList = wrap(async (req, res) => {
-            const unreadOnly = req.query.unread === 'true';
-            const data = await this.list.execute(req.user.id, unreadOnly);
-            return ok(res, data);
-        });
-        this.handleMarkRead = wrap(async (req, res) => {
-            const data = await this.markRead.execute(req.params.id, req.user.id);
-            return ok(res, data);
-        });
-        this.handleGenerate = wrap(async (req, res) => {
-            const data = await this.generate.execute(req.user.id);
-            return ok(res, data);
-        });
+    }
+    async handleList(req, res) {
+        try {
+            const userId = req.user.sub;
+            const unreadOnly = req.query.unreadOnly === 'true';
+            const data = await this.list.execute(userId, unreadOnly);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleMarkRead(req, res) {
+        try {
+            const userId = req.user.sub;
+            await this.markRead.execute(userId, req.params.id);
+            ok(res, { updated: true });
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleMarkAllRead(req, res) {
+        try {
+            const userId = req.user.sub;
+            const alerts = await this.list.execute(userId, true);
+            const items = alerts.alerts ?? alerts;
+            await Promise.all((Array.isArray(items) ? items : []).map((a) => this.markRead.execute(userId, a.id)));
+            ok(res, { updated: true });
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleGenerate(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.generate.execute(userId);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
     }
 }
 exports.AlertController = AlertController;
 // ── Crypto Controller ─────────────────────────────────────────────────────────
 class CryptoController {
-    constructor(add, list, updatePrice, remove) {
+    constructor(add, list, update, remove) {
         this.add = add;
         this.list = list;
-        this.updatePrice = updatePrice;
+        this.update = update;
         this.remove = remove;
-        this.handleAdd = wrap(async (req, res) => {
-            const data = await this.add.execute({ ...req.body, userId: req.user.id });
-            return ok(res, data, 201);
-        });
-        this.handleList = wrap(async (req, res) => {
-            const data = await this.list.execute(req.user.id);
-            return ok(res, data);
-        });
-        this.handleUpdatePrice = wrap(async (req, res) => {
-            const data = await this.updatePrice.execute(req.params.id, req.user.id, Number(req.body.currentPrice));
-            return ok(res, data);
-        });
-        this.handleRemove = wrap(async (req, res) => {
-            await this.remove.execute(req.params.id, req.user.id);
-            return res.status(204).send();
-        });
+    }
+    async handleAdd(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.add.execute({ ...req.body, userId });
+            ok(res, data, 201);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleList(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.list.execute(userId);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleUpdatePrice(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.update.execute(userId, req.params.id, Number(req.body.currentPrice));
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleRemove(req, res) {
+        try {
+            const userId = req.user.sub;
+            await this.remove.execute(userId, req.params.id);
+            ok(res, { deleted: true });
+        }
+        catch (e) {
+            handleError(e, res);
+        }
     }
 }
 exports.CryptoController = CryptoController;
@@ -137,10 +283,23 @@ exports.CryptoController = CryptoController;
 class SimulatorController {
     constructor(simulate) {
         this.simulate = simulate;
-        this.handleSimulate = wrap(async (req, res) => {
-            const data = await this.simulate.execute({ ...req.body, userId: req.user.id });
-            return ok(res, data);
-        });
+    }
+    async handleSimulate(req, res) {
+        try {
+            const userId = req.user.sub;
+            const { monthlySavings, months, annualRate, initialAmount } = req.body;
+            const data = await this.simulate.execute({
+                userId,
+                extraMonthlySaving: monthlySavings,
+                monthsAhead: months,
+                monthlyExpenseReductionPercent: annualRate,
+            });
+            ok(res, data);
+        }
+        catch (e) {
+            console.error('SIMULATOR ERROR:', e);
+            handleError(e, res);
+        }
     }
 }
 exports.SimulatorController = SimulatorController;
@@ -150,18 +309,35 @@ class UserController {
         this.update = update;
         this.profile = profile;
         this.listAll = listAll;
-        this.handleProfile = wrap(async (req, res) => {
-            const data = await this.profile.execute(req.user.id);
-            return ok(res, data);
-        });
-        this.handleUpdate = wrap(async (req, res) => {
-            const data = await this.update.execute(req.user.id, req.body);
-            return ok(res, data);
-        });
-        this.handleListAll = wrap(async (req, res) => {
-            const data = await this.listAll.execute(req.query);
-            return ok(res, data);
-        });
+    }
+    async handleProfile(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.profile.execute(userId);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleUpdate(req, res) {
+        try {
+            const userId = req.user.sub;
+            const data = await this.update.execute(userId, req.body);
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
+    }
+    async handleList(req, res) {
+        try {
+            const data = await this.listAll.execute({});
+            ok(res, data);
+        }
+        catch (e) {
+            handleError(e, res);
+        }
     }
 }
 exports.UserController = UserController;

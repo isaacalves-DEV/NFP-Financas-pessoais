@@ -97,7 +97,8 @@ export class TransactionController {
   async handleCreate(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-      const data = await this.create.execute({ ...req.body, userId });
+      const body = req.body;
+      const data = await this.create.execute({ ...body, userId });
       ok(res, data, 201);
     } catch (e) { handleError(e, res); }
   }
@@ -150,7 +151,9 @@ export class GoalController {
   async handleCreate(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-      const data = await this.create.execute({ ...req.body, userId });
+      const body = req.body;
+if (body.deadline) body.deadline = new Date(body.deadline);
+const data = await this.create.execute({ ...body, userId });
       ok(res, data, 201);
     } catch (e) { handleError(e, res); }
   }
@@ -288,9 +291,14 @@ export class SimulatorController {
   async handleSimulate(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-      const data = await this.simulate.execute(req.body);
+const { monthlySavings, months, annualRate, initialAmount } = req.body;
+const data = await this.simulate.execute({
+  userId,
+  extraMonthlySaving: monthlySavings,
+  monthsAhead: months,
+  monthlyExpenseReductionPercent: annualRate,});
       ok(res, data);
-    } catch (e) { handleError(e, res); }
+    } catch (e) { console.error('SIMULATOR ERROR:', e); handleError(e, res); }
   }
 }
 

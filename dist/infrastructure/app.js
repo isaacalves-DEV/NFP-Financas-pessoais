@@ -12,7 +12,9 @@ const routes_1 = require("./http/routes");
 const auth_middleware_1 = require("./http/middlewares/auth.middleware");
 function createApp(tokenService, controllers) {
     const app = (0, express_1.default)();
-    app.use((0, helmet_1.default)());
+    app.use((0, helmet_1.default)({
+        contentSecurityPolicy: false
+    }));
     app.use((0, cors_1.default)());
     app.use(express_1.default.json());
     app.use(express_1.default.urlencoded({ extended: true }));
@@ -23,6 +25,7 @@ function createApp(tokenService, controllers) {
         legacyHeaders: false,
     }));
     app.get('/health', (_, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));
+    app.use(express_1.default.static('frontend'));
     app.use('/api', (0, routes_1.buildRouter)(tokenService, controllers));
     app.use(auth_middleware_1.errorHandler);
     return app;

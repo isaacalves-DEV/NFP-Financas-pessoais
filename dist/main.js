@@ -7,6 +7,12 @@ async function main() {
     const { tokenService, controllers } = (0, container_1.buildContainer)();
     const app = (0, app_1.createApp)(tokenService, controllers);
     const port = Number(process.env.PORT ?? 3000);
+    app.get("/", (req, res) => {
+        res.json({
+            status: "online",
+            message: "NFP API funcionando 🚀"
+        });
+    });
     app.listen(port, () => {
         console.log(`🚀 NFP API running on http://localhost:${port}`);
         console.log(`   ENV: ${process.env.NODE_ENV ?? 'development'}`);

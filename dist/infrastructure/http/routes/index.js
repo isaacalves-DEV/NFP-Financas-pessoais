@@ -1,43 +1,63 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.errorHandler = errorHandler;
 exports.buildRouter = buildRouter;
 const express_1 = require("express");
-const auth_middleware_1 = require("../middlewares/auth.middleware");
-const enums_vo_1 = require("../../../domain/value-objects/enums.vo");
-function buildRouter(tokenService, controllers) {
+// ── Auth Middleware ───────────────────────────────────────────────────────────
+function authMiddleware(tokenService) {
+    return (req, res, next) => {
+        const header = req.headers.authorization;
+        if (!header?.startsWith('Bearer ')) {
+            return res.status(401).json({ success: false, error: 'Missing token' });
+        }
+        try {
+            const payload = tokenService.verifyAccessToken(header.slice(7));
+            req.user = payload;
+            next();
+        }
+        catch {
+            res.status(401).json({ success: false, error: 'Invalid or expired token' });
+        }
+    };
+}
+function errorHandler(err, _req, res, _next) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Internal server error' });
+}
+function buildRouter(tokenService, c) {
     const router = (0, express_1.Router)();
-    const auth = (0, auth_middleware_1.authMiddleware)(tokenService);
-    const admin = (0, auth_middleware_1.requireRole)(enums_vo_1.UserRole.ADMIN);
-    // Auth
-    router.post('/auth/cadastro', controllers.auth.handleRegister);
-    router.post('/auth/login', controllers.auth.handleLogin);
-    router.post('/auth/refresh', controllers.auth.handleRefresh);
-    // Transactions (RF01, RF02, RF03)
-    router.get('/transacoes', auth, controllers.transaction.handleList);
-    router.post('/transacoes', auth, controllers.transaction.handleCreate);
-    router.delete('/transacoes/:id', auth, controllers.transaction.handleDelete);
-    router.get('/usuario/saldo', auth, controllers.transaction.handleBalance);
-    // Goals (RF06)
-    router.get('/metas', auth, controllers.goal.handleList);
-    router.post('/metas', auth, controllers.goal.handleCreate);
-    router.patch('/metas/:id/poupar', auth, controllers.goal.handleAddSavings);
-    router.delete('/metas/:id', auth, controllers.goal.handleDelete);
-    // Alerts (RF04)
-    router.get('/alertas', auth, controllers.alert.handleList);
-    router.patch('/alertas/:id/lido', auth, controllers.alert.handleMarkRead);
-    router.post('/alertas/gerar', auth, controllers.alert.handleGenerate);
-    // Crypto
-    router.get('/cripto', auth, controllers.crypto.handleList);
-    router.post('/cripto', auth, controllers.crypto.handleAdd);
-    router.patch('/cripto/:id/preco', auth, controllers.crypto.handleUpdatePrice);
-    router.delete('/cripto/:id', auth, controllers.crypto.handleRemove);
-    // Simulator (RF05)
-    router.post('/simulador', auth, controllers.simulator.handleSimulate);
-    // User profile
-    router.get('/usuario/perfil', auth, controllers.user.handleProfile);
-    router.patch('/usuario', auth, controllers.user.handleUpdate);
-    // Admin only (RBAC)
-    router.get('/admin/usuarios', auth, admin, controllers.user.handleListAll);
+    const auth = authMiddleware(tokenService);
+    // ── Auth ─────────────────────────────────────────────────────────────────
+    router.post('/auth/register', (req, res) => c.auth.handleRegister(req, res));
+    router.post('/auth/login', (req, res) => c.auth.handleLogin(req, res));
+    router.post('/auth/refresh', (req, res) => c.auth.handleRefresh(req, res));
+    router.get('/auth/me', auth, (req, res) => c.auth.handleMe(req, res));
+    // ── Transactions ──────────────────────────────────────────────────────────
+    router.post('/transactions', auth, (req, res) => c.transaction.handleCreate(req, res));
+    router.get('/transactions', auth, (req, res) => c.transaction.handleList(req, res));
+    router.delete('/transactions/:id', auth, (req, res) => c.transaction.handleDelete(req, res));
+    router.get('/transactions/balance', auth, (req, res) => c.transaction.handleBalance(req, res));
+    // ── Goals ─────────────────────────────────────────────────────────────────
+    router.post('/goals', auth, (req, res) => c.goal.handleCreate(req, res));
+    router.get('/goals', auth, (req, res) => c.goal.handleList(req, res));
+    router.patch('/goals/:id/savings', auth, (req, res) => c.goal.handleAddSavings(req, res));
+    router.delete('/goals/:id', auth, (req, res) => c.goal.handleDelete(req, res));
+    // ── Alerts ────────────────────────────────────────────────────────────────
+    router.get('/alerts', auth, (req, res) => c.alert.handleList(req, res));
+    router.patch('/alerts/:id/read', auth, (req, res) => c.alert.handleMarkRead(req, res));
+    router.patch('/alerts/read-all', auth, (req, res) => c.alert.handleMarkAllRead(req, res));
+    router.post('/alerts/generate', auth, (req, res) => c.alert.handleGenerate(req, res));
+    // ── Crypto ────────────────────────────────────────────────────────────────
+    router.post('/crypto', auth, (req, res) => c.crypto.handleAdd(req, res));
+    router.get('/crypto', auth, (req, res) => c.crypto.handleList(req, res));
+    router.patch('/crypto/:id', auth, (req, res) => c.crypto.handleUpdatePrice(req, res));
+    router.delete('/crypto/:id', auth, (req, res) => c.crypto.handleRemove(req, res));
+    // ── Simulator ─────────────────────────────────────────────────────────────
+    router.post('/simulator', auth, (req, res) => c.simulator.handleSimulate(req, res));
+    // ── Users ─────────────────────────────────────────────────────────────────
+    router.get('/users/profile', auth, (req, res) => c.user.handleProfile(req, res));
+    router.patch('/users/profile', auth, (req, res) => c.user.handleUpdate(req, res));
+    router.get('/users', auth, (req, res) => c.user.handleList(req, res));
     return router;
 }
 //# sourceMappingURL=index.js.map

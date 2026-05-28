@@ -23,7 +23,9 @@ interface Controllers {
 export function createApp(tokenService: ITokenService, controllers: Controllers) {
   const app = express();
 
-  app.use(helmet());
+  app.use(helmet({
+  contentSecurityPolicy: false
+}));
   app.use(cors());
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
@@ -36,7 +38,7 @@ export function createApp(tokenService: ITokenService, controllers: Controllers)
   }));
 
   app.get('/health', (_, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));
-
+  app.use(express.static('frontend'));
   app.use('/api', buildRouter(tokenService, controllers));
 
   app.use(errorHandler);

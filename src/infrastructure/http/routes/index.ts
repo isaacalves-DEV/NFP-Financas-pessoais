@@ -3,7 +3,7 @@ import { ITokenService } from '../../../application/ports/services.ports';
 import {
   AuthController, TransactionController, GoalController,
   AlertController, CryptoController, SimulatorController, UserController,
-} from './controllers';
+} from '../controllers';
 
 // ── Auth Middleware ───────────────────────────────────────────────────────────
 

@@ -80,11 +80,10 @@
       setLoading(btn, true);
       try {
         if (modalMode === 'create') {
-          await api.createGoal({
-            title:        document.getElementById('m-title').value,
-            targetAmount: Number(document.getElementById('m-target').value),
-            deadline:     document.getElementById('m-deadline').value,
-          });
+          await api.createGoal({title:        document.getElementById('m-title').value,
+                targetAmount: Number(document.getElementById('m-target').value),
+               deadline: document.getElementById('m-deadline').value + 'T12:00:00.000Z',
+});
           showToast('Meta criada!', 'success');
         } else {
           await api.addSavings(currentGoalId, Number(document.getElementById('m-savings').value));

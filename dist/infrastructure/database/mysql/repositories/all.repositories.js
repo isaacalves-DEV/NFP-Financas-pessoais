@@ -96,12 +96,31 @@ class MySQLTransactionRepository {
             sql += ' AND date <= ?';
             params.push(filters.endDate);
         }
-        const countRow = await (0, connection_1.queryOne)(`SELECT COUNT(*) as c FROM transactions WHERE user_id=?${filters.type ? ' AND type=?' : ''}${filters.category ? ' AND category=?' : ''}`, params.slice(0, filters.type ? (filters.category ? 3 : 2) : 1));
-        const page = filters.page ?? 1;
-        const limit = filters.limit ?? 20;
+        let countSql = 'SELECT COUNT(*) as c FROM transactions WHERE user_id=?';
+        const countParams = [filters.userId];
+        if (filters.type) {
+            countSql += ' AND type=?';
+            countParams.push(filters.type);
+        }
+        if (filters.category) {
+            countSql += ' AND category=?';
+            countParams.push(filters.category);
+        }
+        if (filters.startDate) {
+            countSql += ' AND date >= ?';
+            countParams.push(filters.startDate);
+        }
+        if (filters.endDate) {
+            countSql += ' AND date <= ?';
+            countParams.push(filters.endDate);
+        }
+        const countRow = await (0, connection_1.queryOne)(countSql, countParams);
+        const page = Number(filters.page ?? 1);
+        const limit = Number(filters.limit ?? 20);
         const offset = (page - 1) * limit;
         sql += ' ORDER BY date DESC LIMIT ? OFFSET ?';
-        params.push(limit, offset);
+        params.push(Number(limit), Number(offset));
+        console.log('PARAMS:', params);
         const rows = await (0, connection_1.query)(sql, params);
         const total = countRow?.c ?? 0;
         return { data: rows.map(r => this.map(r)), total, page, limit, totalPages: Math.ceil(total / limit) };
