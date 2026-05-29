@@ -129,7 +129,7 @@ console.log('PARAMS:', params);
   }
 
   async sumByCategory(userId: string, startDate?: Date, endDate?: Date): Promise<Record<string, number>> {
-    let sql = 'SELECT category, COALESCE(SUM(amount), 0) as s FROM transactions WHERE user_id=? AND type="expense"';
+    let sql = "SELECT category, COALESCE(SUM(amount), 0) as s FROM transactions WHERE user_id=? AND type='expense'";
     const params: any[] = [userId];
     if (startDate) { sql += ' AND date >= ?'; params.push(startDate); }
     if (endDate) { sql += ' AND date <= ?'; params.push(endDate); }

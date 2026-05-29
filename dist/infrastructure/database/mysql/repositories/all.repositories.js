@@ -140,7 +140,7 @@ class MySQLTransactionRepository {
         return Number(row?.s ?? 0);
     }
     async sumByCategory(userId, startDate, endDate) {
-        let sql = 'SELECT category, COALESCE(SUM(amount), 0) as s FROM transactions WHERE user_id=? AND type="expense"';
+        let sql = "SELECT category, COALESCE(SUM(amount), 0) as s FROM transactions WHERE user_id=? AND type='expense'";
         const params = [userId];
         if (startDate) {
             sql += ' AND date >= ?';

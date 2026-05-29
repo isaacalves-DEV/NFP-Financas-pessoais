@@ -132,9 +132,11 @@ export class TransactionController {
   async handleBalance(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
+      console.log('BALANCE userId:', userId);
       const data = await this.balance.execute(userId);
+      console.log('BALANCE data:', data);
       ok(res, data);
-    } catch (e) { handleError(e, res); }
+    } catch (e) { console.error('BALANCE ERROR:', e); handleError(e, res); }
   }
 }
 

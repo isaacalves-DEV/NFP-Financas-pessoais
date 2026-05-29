@@ -53,8 +53,9 @@ export function buildRouter(tokenService: ITokenService, c: Controllers) {
   // ── Transactions ──────────────────────────────────────────────────────────
   router.post  ('/transactions',      auth, (req, res) => c.transaction.handleCreate(req, res));
   router.get   ('/transactions',      auth, (req, res) => c.transaction.handleList(req, res));
-  router.delete('/transactions/:id',  auth, (req, res) => c.transaction.handleDelete(req, res));
   router.get   ('/transactions/balance', auth, (req, res) => c.transaction.handleBalance(req, res));
+  router.delete('/transactions/:id',  auth, (req, res) => c.transaction.handleDelete(req, res));
+  
 
   // ── Goals ─────────────────────────────────────────────────────────────────
   router.post  ('/goals',             auth, (req, res) => c.goal.handleCreate(req, res));
