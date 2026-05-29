@@ -3,7 +3,7 @@
 function buildLayout(activePage) {
   const nav = [
     { page: 'dashboard',    href: 'dashboard.html',    label: 'Dashboard',    icon: svgHome() },
-    { page: 'transactions', href: 'transactions.html', label: 'Transações',   icon: svgTx() },
+    { page: 'transactions', href: 'transacao.html', label: 'Transações',   icon: svgTx() },
     { page: 'goals',        href: 'goals.html',        label: 'Metas',        icon: svgGoal() },
     { page: 'crypto',       href: 'crypto.html',       label: 'Cripto',       icon: svgCrypto() },
     { page: 'simulator',    href: 'simulator.html',    label: 'Simulador',    icon: svgSim() },
