@@ -160,12 +160,14 @@ const data = await this.create.execute({ ...body, userId });
     } catch (e) { handleError(e, res); }
   }
 
-  async handleList(req: Request, res: Response) {
+ async handleList(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
+      console.log('ALERT LIST userId:', userId);
+      const unreadOnly = req.query.unreadOnly === 'true';
       const data = await this.list.execute(userId);
       ok(res, data);
-    } catch (e) { handleError(e, res); }
+    } catch (e) { console.error('ALERT ERROR:', e); handleError(e, res); }
   }
 
   async handleAddSavings(req: Request, res: Response) {

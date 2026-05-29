@@ -165,7 +165,7 @@
           api.getBalance(),
           api.listTransactions({ limit: 5 }),
           api.listGoals(),
-          api.listAlerts(),
+          api.listAlerts().catch(() => null),
           api.listCrypto(),
         ]);
 
@@ -258,4 +258,5 @@
   </script>
 </body>
 </html>
+
 

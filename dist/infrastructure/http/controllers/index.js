@@ -151,10 +151,13 @@ class GoalController {
     async handleList(req, res) {
         try {
             const userId = req.user.sub;
+            console.log('ALERT LIST userId:', userId);
+            const unreadOnly = req.query.unreadOnly === 'true';
             const data = await this.list.execute(userId);
             ok(res, data);
         }
         catch (e) {
+            console.error('ALERT ERROR:', e);
             handleError(e, res);
         }
     }
