@@ -11,6 +11,8 @@ import { CryptoAsset } from '../../../../domain/entities/crypto-asset.entity';
 import { Email } from '../../../../domain/value-objects/email.vo';
 import { Money } from '../../../../domain/value-objects/money.vo';
 import { UserRole, GoalStatus, AlertType, TransactionType } from '../../../../domain/value-objects/enums.vo';
+import { ICommitmentRepository } from '../../../../domain/ports/repositories.ports';
+import { Commitment, CommitmentType, CommitmentStatus } from '../../../../domain/entities/commitment.entity';
 
 // ── User Repository ──────────────────────────────────────────────────────────
 
@@ -204,11 +206,13 @@ export class MySQLGoalRepository implements IGoalRepository {
 export class MySQLAlertRepository implements IAlertRepository {
   private map(row: any): Alert {
     return Alert.reconstitute({
-      id: row.id, userId: row.user_id,
+      id: row.id, 
+      userId: row.user_id,
       type: row.type as AlertType,
-      title: row.title, message: row.message,
+      title: row.title, 
+      message: row.message,
       isRead: Boolean(row.is_read),
-      metadata: row.metadata ? JSON.parse(row.metadata) : {},
+      metadata: typeof row.metadata === 'string' ? JSON.parse(row.metadata) : (row.metadata || {}),
       createdAt: new Date(row.created_at),
     });
   }
@@ -291,3 +295,61 @@ export class MySQLCryptoRepository implements ICryptoRepository {
   }
 }
 
+// ── Commitment Repository ────────────────────────────────────────────────────
+
+export class MySQLCommitmentRepository implements ICommitmentRepository {
+  private map(row: any): Commitment {
+    return Commitment.reconstitute({
+      id: row.id,
+      userId: row.user_id,
+      title: row.title,
+      amount: Number(row.amount),
+      dueDay: Number(row.due_day),
+      type: row.type as CommitmentType,
+      currentInstallment: row.current_installment !== null ? Number(row.current_installment) : null,
+      totalInstallments: row.total_installments !== null ? Number(row.total_installments) : null,
+      category: row.category,
+      status: row.status as CommitmentStatus,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+    });
+  }
+
+  async findById(id: string): Promise<Commitment | null> {
+    const row = await queryOne('SELECT * FROM commitments WHERE id=?', [id]);
+    return row ? this.map(row) : null;
+  }
+
+  async findByUserId(userId: string): Promise<Commitment[]> {
+    // Traz ordenado pelos que vencem primeiro (due_day menor)
+    const rows = await query('SELECT * FROM commitments WHERE user_id=? ORDER BY status DESC, due_day ASC', [userId]);
+    return rows.map(r => this.map(r));
+  }
+
+  async save(commitment: Commitment): Promise<void> {
+    await query(
+      `INSERT INTO commitments 
+      (id, user_id, title, amount, due_day, type, current_installment, total_installments, category, status, created_at, updated_at) 
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        commitment.id, commitment.userId, commitment.title, commitment.amount,
+        commitment.dueDay, commitment.type, commitment.currentInstallment,
+        commitment.totalInstallments, commitment.category, commitment.status,
+        commitment.createdAt, commitment.updatedAt
+      ]
+    );
+  }
+
+  async update(commitment: Commitment): Promise<void> {
+    await query(
+      `UPDATE commitments 
+       SET current_installment=?, status=?, updated_at=? 
+       WHERE id=?`,
+      [commitment.currentInstallment, commitment.status, new Date(), commitment.id]
+    );
+  }
+
+  async delete(id: string): Promise<void> {
+    await query('DELETE FROM commitments WHERE id=?', [id]);
+  }
+}

@@ -8,8 +8,10 @@ import { ITokenService } from '../application/ports/services.ports';
 import {
   AuthController, TransactionController, GoalController,
   AlertController, CryptoController, SimulatorController, UserController,
+  CommitmentController // ✅ Adicionado aqui
 } from './http/controllers';
 
+// ✅ Adicionado na Interface
 interface Controllers {
   auth: AuthController;
   transaction: TransactionController;
@@ -18,6 +20,7 @@ interface Controllers {
   crypto: CryptoController;
   simulator: SimulatorController;
   user: UserController;
+  commitment: CommitmentController; 
 }
 
 export function createApp(tokenService: ITokenService, controllers: Controllers) {

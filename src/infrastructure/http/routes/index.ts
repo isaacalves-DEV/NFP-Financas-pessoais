@@ -3,7 +3,10 @@ import { ITokenService } from '../../../application/ports/services.ports';
 import {
   AuthController, TransactionController, GoalController,
   AlertController, CryptoController, SimulatorController, UserController,
+  CommitmentController
 } from '../controllers';
+
+
 
 // ── Auth Middleware ───────────────────────────────────────────────────────────
 
@@ -38,6 +41,7 @@ interface Controllers {
   crypto:      CryptoController;
   simulator:   SimulatorController;
   user:        UserController;
+  commitment:  CommitmentController;
 }
 
 export function buildRouter(tokenService: ITokenService, c: Controllers) {
@@ -82,6 +86,12 @@ export function buildRouter(tokenService: ITokenService, c: Controllers) {
   router.get  ('/users/profile', auth, (req, res) => c.user.handleProfile(req, res));
   router.patch('/users/profile', auth, (req, res) => c.user.handleUpdate(req, res));
   router.get  ('/users',         auth, (req, res) => c.user.handleList(req, res));
+
+  // ── Commitments (Dívidas e Parcelas) ──────────────────────────────────────
+  router.post  ('/commitments',          auth, (req, res) => c.commitment.handleCreate(req, res));
+  router.get   ('/commitments',          auth, (req, res) => c.commitment.handleList(req, res));
+  router.post  ('/commitments/:id/pay',  auth, (req, res) => c.commitment.handlePay(req, res));
+  router.delete('/commitments/:id',      auth, (req, res) => c.commitment.handleDelete(req, res));
 
   return router;
 }

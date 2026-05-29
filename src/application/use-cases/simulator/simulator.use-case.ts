@@ -7,6 +7,9 @@ export interface RunSimulationInput {
   monthlyExpenseReductionPercent?: number;
   monthsAhead?: number;
   extraMonthlySaving?: number;
+  
+  annualInterestRate?: number;
+  initialAmount?: number;
 }
 
 export class RunSimulationUseCase {
@@ -17,12 +20,16 @@ export class RunSimulationUseCase {
 
   async execute(input: RunSimulationInput): Promise<SimulationResult> {
     const result = await this.txRepo.findByFilters({ userId: input.userId, limit: 500 });
+    
     return this.simulator.simulate({
       transactions: result.data,
       monthlyIncomeOverride: input.monthlyIncomeOverride,
       monthlyExpenseReductionPercent: input.monthlyExpenseReductionPercent,
       monthsAhead: input.monthsAhead ?? 12,
       extraMonthlySaving: input.extraMonthlySaving,
+      
+      annualInterestRate: input.annualInterestRate,
+      initialAmount: input.initialAmount,
     });
   }
 }

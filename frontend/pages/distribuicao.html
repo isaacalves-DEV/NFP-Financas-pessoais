@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Distribuição de Gastos</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <style>
+    .analytics-layout { display: grid; grid-template-columns: 1fr 1.fr; gap: 24px; margin-top: 20px; }
+    .filter-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 16px; }
+    .chart-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 280px; }
+    .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    
+    /* Detalhes da tabela de distribuição */
+    .category-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border-light); }
+    .category-row:last-child { border-bottom: none; }
+    .cat-progress-bar { background: var(--border-light); border-radius: 4px; height: 8px; width: 100%; margin-top: 6px; overflow: hidden; }
+    .cat-progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+    
+    @media(max-width: 992px) { .analytics-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      
+      <header class="topbar">
+        <button class="hamburger" onclick="openSidebar()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <div class="topbar-title">Distribuição de Gastos</div>
+          <div class="topbar-sub">Análise detalhada do seu fluxo financeiro</div>
+        </div>
+      </header>
+
+      <div class="page-body">
+        
+        <div class="card filter-row">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <label class="form-label" style="margin-bottom: 0; white-space: nowrap;">Período de Análise:</label>
+            <input type="month" id="filter-month" class="form-input" style="width: 180px;" onchange="loadAnalytics()">
+          </div>
+          <div class="badge badge-green" id="total-spent-badge">Total Despendido: R$ 0,00</div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Maior Centro de Custo</div>
+            <div class="metric-value neg" id="insight-highest-cat">—</div>
+            <div class="metric-sub" id="insight-highest-val">R$ 0,00</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Média de Gasto Diário</div>
+            <div class="metric-value" id="insight-daily-avg" style="color: var(--amber)">—</div>
+            <div class="metric-sub" id="insight-days-count">Baseado no mês selecionado</div>
+          </div>
+        </div>
+
+        <div class="analytics-layout">
+          
+          <div class="card" style="display: flex; flex-direction: column;">
+            <div class="section-title" style="margin-bottom: 16px;">Visualização Volumétrica</div>
+            <div class="chart-box">
+              <div style="position: relative; width: 240px; height: 240px;">
+                <canvas id="detailedExpensesChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-title" style="margin-bottom: 16px;">Divisão por Categoria</div>
+            <div id="category-distribution-list">
+              <div class="empty-state"><div class="empty-icon">📊</div><div class="empty-title">Nenhum dado carregado</div></div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    requireAuth();
+    buildLayout('distribuicao'); // Renderizado correto
+
+    // Define o mês atual como padrão no input
+    const now = new Date();
+    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    document.getElementById('filter-month').value = currentMonthStr;
+
+    let detailedChartInstance = null;
+
+    const categoryColors = {
+      salary: '#1D9E75', freelance: '#1D9E75', investment: '#378ADD',
+      food: '#E24B4A', transport: '#EF9F27', health: '#E24B4A',
+      education: '#378ADD', entertainment: '#EF9F27', housing: '#888780', other: '#B4B2A9'
+    };
+
+    const categoryLabels = {
+      salary: 'Salário', freelance: 'Freelance', investment: 'Investimentos',
+      food: 'Alimentação', transport: 'Transporte', health: 'Saúde',
+      education: 'Educação', entertainment: 'Lazer', housing: 'Moradia', other: 'Outros'
+    };
+
+    async function loadAnalytics() {
+      try {
+        const selectedMonth = document.getElementById('filter-month').value; // Formato: YYYY-MM
+        const [year, month] = selectedMonth.split('-');
+
+        // Puxa as transações do período
+        const txData = await api.listTransactions({ limit: 1000 });
+        const allTxs = txData?.data ?? [];
+
+        // Filtra estritamente despesas do mês e ano selecionados
+        const filteredExpenses = allTxs.filter(t => {
+          const tDate = new Date(t.date);
+          const matchYear = tDate.getFullYear() === Number(year);
+          const matchMonth = (tDate.getMonth() + 1) === Number(month);
+          return t.type === 'expense' && matchYear && matchMonth;
+        });
+
+        // Agrupa totais
+        let totalSpent = 0;
+        const totals = {};
+        filteredExpenses.forEach(t => {
+          totals[t.category] = (totals[t.category] || 0) + t.amount;
+          totalSpent += t.amount;
+        });
+
+        document.getElementById('total-spent-badge').textContent = `Total Despendido: ${fmt(totalSpent)}`;
+
+        // Cálculos de Insights
+        let highestCat = '—';
+        let highestVal = 0;
+        Object.entries(totals).forEach(([cat, val]) => {
+          if (val > highestVal) { highestVal = val; highestCat = categoryLabels[cat] || cat; }
+        });
+
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const dailyAvg = totalSpent / daysInMonth;
+
+        document.getElementById('insight-highest-cat').textContent = highestCat;
+        document.getElementById('insight-highest-val').textContent = fmt(highestVal);
+        document.getElementById('insight-daily-avg').textContent = fmt(dailyAvg);
+
+        // Renderiza Lista Direita com Barras de Progresso
+        const listContainer = document.getElementById('category-distribution-list');
+        listContainer.innerHTML = '';
+
+        const labels = [];
+        const values = [];
+        const bgColors = [];
+
+        // Ordena as categorias do maior gasto para o menor
+        const sortedCategories = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+
+        if (sortedCategories.length === 0) {
+          listContainer.innerHTML = '<div class="empty-state"><div class="empty-icon">🍃</div><div class="empty-title">Sem despesas para este mês</div></div>';
+          if (detailedChartInstance) detailedChartInstance.destroy();
+          return;
+        }
+
+        sortedCategories.forEach(([cat, amt]) => {
+          const pct = totalSpent > 0 ? Math.round((amt / totalSpent) * 100) : 0;
+          labels.push(categoryLabels[cat] || cat);
+          values.push(amt);
+          bgColors.push(categoryColors[cat] || '#B4B2A9');
+
+          const color = categoryColors[cat] || '#B4B2A9';
+
+          const rowHtml = `
+            <div class="category-row">
+              <div style="flex: 1; padding-right: 16px;">
+                <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:500;">
+                  <span>${categoryLabels[cat] || cat}</span>
+                  <span style="color: var(--text-3);">${pct}%</span>
+                </div>
+                <div class="cat-progress-bar">
+                  <div class="cat-progress-fill" style="width: ${pct}%; background: ${color}"></div>
+                </div>
+              </div>
+              <div style="font-weight: 600; font-size: 14px; color: var(--text-1); text-align: right; min-width: 90px;">
+                ${fmt(amt)}
+              </div>
+            </div>
+          `;
+          listContainer.insertAdjacentHTML('beforeend', rowHtml);
+        });
+
+        // Renderiza Gráfico Esquerdo
+        const ctx = document.getElementById('detailedExpensesChart').getContext('2d');
+        if (detailedChartInstance) detailedChartInstance.destroy();
+
+        detailedChartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: labels,
+            datasets: [{ data: values, backgroundColor: bgColors, borderWidth: 2, borderColor: '#FFFFFF' }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (context) => ` ${context.label}: ${fmt(context.raw)}` } }
+            },
+            cutout: '70%'
+          }
+        });
+
+      } catch (err) {
+        showToast('Erro ao processar métricas de distribuição', 'error');
+      }
+    }
+
+    // Executa a primeira carga da página
+    loadAnalytics();
+  </script>
+</body>
+</html>

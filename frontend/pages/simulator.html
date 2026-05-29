@@ -54,7 +54,7 @@
               <div class="result-row"><span>Rendimentos</span><span id="r-yield">—</span></div>
               <div class="result-row"><span>Prazo</span><span id="r-months">—</span></div>
               <div class="result-row"><span>Taxa anual</span><span id="r-rate">—</span></div>
-              <button class="btn" style="width:100%;justify-content:center;margin-top:16px;background:rgba(255,255,255,.15);color:white;" onclick="saveAsGoal()">Salvar como meta</button>
+              <!-- <button class="btn" style="width:100%;justify-content:center;margin-top:16px;background:rgba(255,255,255,.15);color:white;" onclick="saveAsGoal()">Salvar como meta</button> -->
             </div>
             <div id="empty-result" class="card" style="text-align:center;padding:48px;">
               <div style="font-size:40px;margin-bottom:12px;">📈</div>
@@ -94,11 +94,12 @@
 
         document.getElementById('result-card').style.display = 'block';
         document.getElementById('empty-result').style.display = 'none';
-        document.getElementById('r-total').textContent    = fmt(data.finalAmount ?? data.total ?? 0);
-        document.getElementById('r-invested').textContent = fmt(data.totalInvested ?? monthlySavings * months + initial);
-        document.getElementById('r-yield').textContent    = fmt(data.totalYield ?? data.earnings ?? 0);
-        document.getElementById('r-months').textContent   = `${months} meses`;
-        document.getElementById('r-rate').textContent     = `${annualRate}% a.a.`;
+
+        document.getElementById('r-total').textContent    = fmt(data.totalProjectedSavings ?? 0);
+        document.getElementById('r-invested').textContent = fmt(monthlySavings * months + initial);
+        document.getElementById('r-yield').textContent    = fmt((data.totalProjectedSavings ?? 0) - (monthlySavings * months + initial));
+        document.getElementById('r-months').textContent   = `${months} meses`;
+        document.getElementById('r-rate').textContent     = `${annualRate}% a.a.`;
       } catch (err) { showToast(err.message, 'error'); }
     }
 

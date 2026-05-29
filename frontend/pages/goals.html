@@ -56,6 +56,7 @@
     let modalMode = 'create', currentGoalId = null;
 
     function openModal(mode, goalId) {
+      console.log("Modo:", mode, "ID recebido:", goalId); // <-- Adicione isso para testar
       modalMode = mode; currentGoalId = goalId;
       const title = document.getElementById('modal-title');
       const body  = document.getElementById('modal-body');

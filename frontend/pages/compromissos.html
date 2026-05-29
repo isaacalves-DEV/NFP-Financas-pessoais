@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NFP — Contas a Pagar</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <style>
+    .commitment-row { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid var(--border-light); }
+    .commitment-row:last-child { border-bottom: none; }
+    .c-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; background: var(--bg-card); border: 1px solid var(--border-light); }
+    .c-info { flex: 1; padding: 0 16px; }
+    .c-title { font-weight: 600; color: var(--text-1); font-size: 15px; margin-bottom: 4px; }
+    .c-sub { font-size: 13px; color: var(--text-3); }
+    .c-amount-col { text-align: right; padding-right: 16px; }
+    .c-amount { font-weight: 700; color: var(--text-1); font-size: 15px; margin-bottom: 4px; }
+    .c-actions { display: flex; gap: 8px; }
+    .status-paid { opacity: 0.5; filter: grayscale(1); }
+    .status-paid .c-title { text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <header class="topbar">
+        <button class="hamburger" onclick="openSidebar()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <div class="topbar-title">Contas a Pagar</div>
+          <div class="topbar-sub">Gestão de despesas fixas e parcelamentos</div>
+        </div>
+      </header>
+
+      <div class="page-body">
+        <div class="card">
+          <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <div class="section-title">Compromissos do Mês</div>
+            <button class="btn btn-primary btn-sm" onclick="openModal()">+ Novo Compromisso</button>
+          </div>
+          <div id="commitments-list">
+            <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Carregando...</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-commitment" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 999999; align-items: center; justify-content: center;">
+    <div class="card" style="width: 100%; max-width: 400px; margin: 20px;">
+      <div style="font-size: 18px; font-weight: 600; margin-bottom: 16px;">Agendar Pagamento</div>
+      <form id="form-commitment" onsubmit="saveCommitment(event)">
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="form-label">Título</label>
+          <input type="text" id="c-title" class="form-input" required>
+        </div>
+        <div style="display: flex; gap: 12px; margin-bottom: 12px;">
+          <div class="form-group" style="flex: 1;"><label class="form-label">Valor (R$)</label><input type="number" id="c-amount" class="form-input" step="0.01" required></div>
+          <div class="form-group" style="width: 100px;"><label class="form-label">Dia Venc.</label><input type="number" id="c-due" class="form-input" min="1" max="31" required></div>
+        </div>
+        <div style="display: flex; gap: 12px; margin-bottom: 12px;">
+          <div class="form-group" style="flex: 1;">
+            <label class="form-label">Categoria</label>
+            <select id="c-category" class="form-input" required>
+              <option value="housing">Moradia</option>
+              <option value="education">Educação</option>
+              <option value="transport">Transporte</option>
+              <option value="health">Saúde</option>
+              <option value="other">Outros</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label class="form-label">Tipo</label>
+            <select id="c-type" class="form-input" onchange="toggleInstallments()" required>
+              <option value="fixed">Fixo</option>
+              <option value="installment">Parcelado</option>
+            </select>
+          </div>
+        </div>
+        <div id="installment-fields" style="display: none; gap: 12px; margin-bottom: 12px; background: var(--bg-main); padding: 12px; border-radius: 8px;">
+          <div class="form-group" style="flex: 1;"><label class="form-label">Parcela Atual</label><input type="number" id="c-curr-inst" class="form-input" min="1"></div>
+          <div class="form-group" style="flex: 1;"><label class="form-label">Total</label><input type="number" id="c-tot-inst" class="form-input" min="2"></div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/api.js?v=3"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    requireAuth();
+    buildLayout('commitments');
+
+    function openModal() { document.getElementById('modal-commitment').style.display = 'flex'; }
+    function closeModal() { document.getElementById('modal-commitment').style.display = 'none'; }
+    
+    function toggleInstallments() {
+      const isInstallment = document.getElementById('c-type').value === 'installment';
+      document.getElementById('installment-fields').style.display = isInstallment ? 'flex' : 'none';
+    }
+
+    async function loadCommitments() {
+      const container = document.getElementById('commitments-list');
+      try {
+        const list = await api.listCommitments();
+        if (!list || list.length === 0) {
+          container.innerHTML = '<div class="empty-state">Nenhuma conta agendada</div>';
+          return;
+        }
+        container.innerHTML = list.map(c => {
+          const isPaid = c.status === 'paid';
+          
+          // Lógica do Badge personalizada
+          const badge = c.type === 'fixed' 
+            ? `<span class="badge" style="background: var(--amber-light); color: var(--amber);">Fixo</span>`
+            : `<span class="badge" style="background: var(--blue-light); color: var(--blue);">Parcela ${c.currentInstallment}/${c.totalInstallments}</span>`;
+            
+          return `
+            <div class="commitment-row ${isPaid ? 'status-paid' : ''}">
+              <div class="c-icon">${c.type === 'fixed' ? '📅' : '💳'}</div>
+              <div class="c-info">
+                <div class="c-title">${c.title}</div>
+                <div class="c-sub">
+                   Vencimento: Dia ${String(c.dueDay).padStart(2, '0')} 
+                   <br>
+                   ${c.type === 'installment' ? `Status: Parcela ${c.currentInstallment} de ${c.totalInstallments}` : 'Mensal'}
+                </div>
+              </div>
+              <div class="c-amount-col">
+                <div class="c-amount">R$ ${Number(c.amount).toFixed(2).replace('.', ',')}</div>
+                ${badge}
+              </div>
+              <div class="c-actions">
+                ${!isPaid ? `<button class="btn btn-primary btn-sm" onclick="payCommitment('${c.id}')">Pagar</button>` : '<span class="badge" style="background: var(--green-light); color: var(--green);">Pago</span>'}
+                <button class="btn btn-secondary btn-sm" onclick="deleteCommitment('${c.id}')">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) { container.innerHTML = 'Erro ao carregar.'; }
+    }
+
+    async function saveCommitment(e) {
+      e.preventDefault();
+      const type = document.getElementById('c-type').value;
+      const data = {
+        title: document.getElementById('c-title').value,
+        amount: Number(document.getElementById('c-amount').value),
+        dueDay: Number(document.getElementById('c-due').value),
+        category: document.getElementById('c-category').value,
+        type,
+        currentInstallment: type === 'installment' ? Number(document.getElementById('c-curr-inst').value) : null,
+        totalInstallments: type === 'installment' ? Number(document.getElementById('c-tot-inst').value) : null
+      };
+      await api.createCommitment(data);
+      closeModal();
+      loadCommitments();
+    }
+
+    async function payCommitment(id) {
+      await api.payCommitment(id);
+      loadCommitments();
+    }
+
+    async function deleteCommitment(id) {
+      await api.deleteCommitment(id);
+      loadCommitments();
+    }
+
+    loadCommitments();
+  </script>
+</body>
+</html>

@@ -4,6 +4,15 @@ import { Goal } from '../entities/goal.entity';
 import { Alert } from '../entities/alert.entity';
 import { CryptoAsset } from '../entities/crypto-asset.entity';
 import { TransactionType, TransactionCategory } from '../value-objects/enums.vo';
+import { Commitment } from '../entities/commitment.entity';
+
+export interface ICommitmentRepository {
+  findById(id: string): Promise<Commitment | null>;
+  findByUserId(userId: string): Promise<Commitment[]>;
+  save(commitment: Commitment): Promise<void>;
+  update(commitment: Commitment): Promise<void>;
+  delete(id: string): Promise<void>;
+}
 
 // ── User Repository ─────────────────────────────────────────────────────────
 export interface IUserRepository {

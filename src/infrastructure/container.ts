@@ -4,7 +4,7 @@ import { BcryptHashService } from './auth/bcrypt-hash.service';
 import { JwtTokenService } from './auth/jwt-token.service';
 import {
   MySQLUserRepository, MySQLTransactionRepository, MySQLGoalRepository,
-  MySQLAlertRepository, MySQLCryptoRepository,
+  MySQLAlertRepository, MySQLCryptoRepository, MySQLCommitmentRepository, // <-- Repositório Adicionado
 } from './database/mysql/repositories/all.repositories';
 import { AlertGeneratorService } from '../domain/services/alert-generator.service';
 import { FinancialSimulatorService } from '../domain/services/financial-simulator.service';
@@ -15,9 +15,17 @@ import { ListAlertsUseCase, MarkAlertAsReadUseCase, GenerateAlertsUseCase } from
 import { AddCryptoAssetUseCase, ListCryptoAssetsUseCase, UpdateCryptoPriceUseCase, RemoveCryptoAssetUseCase } from '../application/use-cases/crypto/crypto.use-cases';
 import { RunSimulationUseCase } from '../application/use-cases/simulator/simulator.use-case';
 import { UpdateUserUseCase, GetUserProfileUseCase, ListUsersUseCase } from '../application/use-cases/users/user.use-cases';
+
+// 🌟 Importações dos Casos de Uso de Compromissos
+import {
+  CreateCommitmentUseCase, ListCommitmentsUseCase,
+  PayCommitmentUseCase, DeleteCommitmentUseCase
+} from '../application/use-cases/commitments/commitment.use-cases';
+
 import {
   AuthController, TransactionController, GoalController,
   AlertController, CryptoController, SimulatorController, UserController,
+  CommitmentController, // <-- Controller Adicionado
 } from './http/controllers';
 
 const idGen: IIdGenerator = { generate: () => uuid() };
@@ -36,6 +44,7 @@ export function buildContainer() {
   const goalRepo = new MySQLGoalRepository();
   const alertRepo = new MySQLAlertRepository();
   const cryptoRepo = new MySQLCryptoRepository();
+  const commitmentRepo = new MySQLCommitmentRepository(); // <-- Instância do Repositório Adicionada
 
   const alertGenerator = new AlertGeneratorService();
   const simulator = new FinancialSimulatorService();
@@ -74,6 +83,13 @@ export function buildContainer() {
       new UpdateUserUseCase(userRepo, hashService),
       new GetUserProfileUseCase(userRepo),
       new ListUsersUseCase(userRepo),
+    ),
+    // 🌟 Controller de Compromissos e Injeção de Dependências Adicionados
+    commitment: new CommitmentController(
+      new CreateCommitmentUseCase(commitmentRepo),
+      new ListCommitmentsUseCase(commitmentRepo),
+      new PayCommitmentUseCase(commitmentRepo, txRepo),
+      new DeleteCommitmentUseCase(commitmentRepo)
     ),
   };
 

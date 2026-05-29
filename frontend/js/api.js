@@ -33,6 +33,12 @@ const api = {
   login:    (body) => request('POST', '/auth/login', body),
   me:       ()     => request('GET',  '/auth/me'),
 
+ // ── Commitments (Compromissos) ──────────────────────────────────────────────
+  createCommitment: (body) => request('POST', '/commitments', body),
+  listCommitments:  ()     => request('GET',  '/commitments'),
+  payCommitment:    (id)   => request('POST', `/commitments/${id}/pay`),
+  deleteCommitment: (id)   => request('DELETE', `/commitments/${id}`),
+
   // Transactions
   createTransaction: (body) => request('POST',   '/transactions', body),
   listTransactions:  (q)    => request('GET',    '/transactions' + buildQuery(q)),
@@ -127,3 +133,4 @@ function setLoading(btn, loading) {
     : btn.dataset.label || btn.textContent;
   if (btn.dataset.label === undefined) btn.dataset.label = btn.textContent;
 }
+

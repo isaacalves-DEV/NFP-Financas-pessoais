@@ -22,6 +22,10 @@ import { RunSimulationUseCase } from '../../../application/use-cases/simulator/s
 import {
   UpdateUserUseCase, GetUserProfileUseCase, ListUsersUseCase,
 } from '../../../application/use-cases/users/user.use-cases';
+import {
+  CreateCommitmentUseCase, ListCommitmentsUseCase,
+  PayCommitmentUseCase, DeleteCommitmentUseCase
+} from '../../../application/use-cases/commitments/commitment.use-cases';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -163,19 +167,17 @@ const data = await this.create.execute({ ...body, userId });
  async handleList(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-      console.log('ALERT LIST userId:', userId);
-      const unreadOnly = req.query.unreadOnly === 'true';
       const data = await this.list.execute(userId);
       ok(res, data);
-    } catch (e) { console.error('ALERT ERROR:', e); handleError(e, res); }
+    } catch (e) { handleError(e, res); }
   }
 
   async handleAddSavings(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
       const data = await this.addSavings.execute(
-        userId,
-        req.params.id,
+        req.params.id,   // 
+        userId,          // 
         Number(req.body.amount)
       );
       ok(res, data);
@@ -185,7 +187,7 @@ const data = await this.create.execute({ ...body, userId });
   async handleDelete(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-      await this.remove.execute(userId, req.params.id);
+      await this.remove.execute(req.params.id, userId); 
       ok(res, { deleted: true });
     } catch (e) { handleError(e, res); }
   }
@@ -212,7 +214,8 @@ export class AlertController {
   async handleMarkRead(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-      await this.markRead.execute(userId, req.params.id);
+      // ✅ CORREÇÃO: Passando req.params.id primeiro, depois userId
+      await this.markRead.execute(req.params.id, userId);
       ok(res, { updated: true });
     } catch (e) { handleError(e, res); }
   }
@@ -222,9 +225,11 @@ export class AlertController {
       const userId = (req as any).user.sub;
       const alerts = await this.list.execute(userId, true);
       const items = (alerts as any).alerts ?? alerts;
+      
       await Promise.all(
         (Array.isArray(items) ? items : []).map((a: any) =>
-          this.markRead.execute(userId, a.id)
+          // ✅ CORREÇÃO: Passando a.id primeiro, depois userId
+          this.markRead.execute(a.id, userId)
         )
       );
       ok(res, { updated: true });
@@ -295,14 +300,22 @@ export class SimulatorController {
   async handleSimulate(req: Request, res: Response) {
     try {
       const userId = (req as any).user.sub;
-const { monthlySavings, months, annualRate, initialAmount } = req.body;
-const data = await this.simulate.execute({
-  userId,
-  extraMonthlySaving: monthlySavings,
-  monthsAhead: months,
-  monthlyExpenseReductionPercent: annualRate,});
+      const { monthlySavings, months, annualRate, initialAmount } = req.body;
+
+      // 🛠️ Mapeamos as chaves do body para o contrato atualizado do seu Use Case
+      const data = await this.simulate.execute({
+        userId,
+        extraMonthlySaving: Number(monthlySavings),
+        monthsAhead: Number(months),
+        annualInterestRate: Number(annualRate), // ✅ Agora a taxa vai para o juro anual
+        initialAmount: Number(initialAmount)    // ✅ Agora o aporte inicial é enviado
+      });
+
       ok(res, data);
-    } catch (e) { console.error('SIMULATOR ERROR:', e); handleError(e, res); }
+    } catch (e) { 
+      console.error('SIMULATOR ERROR:', e); 
+      handleError(e, res); 
+    }
   }
 }
 
@@ -335,6 +348,49 @@ export class UserController {
     try {
       const data = await this.listAll.execute({});
       ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
+}
+
+// ── Commitment Controller ─────────────────────────────────────────────────────
+
+export class CommitmentController {
+  constructor(
+    private create: CreateCommitmentUseCase,
+    private list: ListCommitmentsUseCase,
+    private pay: PayCommitmentUseCase,
+    private remove: DeleteCommitmentUseCase
+  ) {}
+
+  async handleCreate(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.create.execute({ ...req.body, userId });
+      ok(res, data, 201);
+    } catch (e) { handleError(e, res); }
+  }
+
+  async handleList(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.list.execute(userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
+
+  async handlePay(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      const data = await this.pay.execute(req.params.id, userId);
+      ok(res, data);
+    } catch (e) { handleError(e, res); }
+  }
+
+  async handleDelete(req: Request, res: Response) {
+    try {
+      const userId = (req as any).user.sub;
+      await this.remove.execute(req.params.id, userId);
+      ok(res, { deleted: true });
     } catch (e) { handleError(e, res); }
   }
 }

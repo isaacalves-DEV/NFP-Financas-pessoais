@@ -31,7 +31,8 @@
 
     async function loadAlerts() {
       try {
-        const data = await api.listAlerts();
+        const data = await api.listAlerts({ unreadOnly: false });
+        
         const alerts = data?.alerts ?? data ?? [];
         const card = document.getElementById('alerts-card');
         if (!Array.isArray(alerts) || !alerts.length) {
