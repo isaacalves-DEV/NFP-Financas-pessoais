@@ -182,3 +182,4 @@ POST /api/simulador
 - **RBAC**: rotas admin bloqueadas para `role=user`
 - **Helmet** + **CORS** + **Rate Limiting** (100 req/15min)
 - Isolamento multi-usuário: todas as operações validam `belongsTo(userId)`
+ 
